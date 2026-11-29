@@ -4,7 +4,7 @@ import { aiAvailable } from "./ai/client";
 import type { Journal, Trip } from "./domain/types";
 import type { TripStore } from "./store/TripStore";
 
-export type TabKey = "plan" | "map" | "stays" | "budget" | "check" | "notes";
+export type TabKey = "plan" | "map" | "stays" | "budget" | "money" | "check" | "notes";
 export type HomeTab = "trips" | "map";
 
 interface UiState {

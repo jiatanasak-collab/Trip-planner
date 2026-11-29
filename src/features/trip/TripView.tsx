@@ -10,12 +10,13 @@ import { TripForm } from "../forms/TripForm";
 import { ImportModal } from "../import/ImportModal";
 import { Assistant } from "./AssistantPanel";
 import { BudgetTab } from "./BudgetTab";
+import { MoneyTab } from "./MoneyTab";
 import { CheckTab } from "./CheckTab";
 import { NotesTab } from "./NotesTab";
 import { PlanTab } from "./PlanTab";
 import { StaysTab } from "./StaysTab";
 
-const TABS: [TabKey, string][] = [["plan", "แผนรายวัน"], ["map", "แผนที่"], ["stays", "ที่พัก"], ["budget", "งบประมาณ"], ["check", "เช็กลิสต์"], ["notes", "บันทึก"]];
+const TABS: [TabKey, string][] = [["plan", "แผนรายวัน"], ["map", "แผนที่"], ["stays", "ที่พัก"], ["budget", "งบประมาณ"], ["money", "หารเงิน"], ["check", "เช็กลิสต์"], ["notes", "บันทึก"]];
 
 export function TripView({ trip: t }: { trip: Trip }) {
   const app = useApp();
@@ -68,6 +69,7 @@ export function TripView({ trip: t }: { trip: Trip }) {
         : ui.tab === "map" ? <TripMap t={t} />
         : ui.tab === "stays" ? <StaysTab t={t} />
         : ui.tab === "budget" ? <BudgetTab t={t} />
+        : ui.tab === "money" ? <MoneyTab t={t} />
         : ui.tab === "check" ? <CheckTab t={t} />
         : <NotesTab t={t} />}
       <Assistant t={t} />

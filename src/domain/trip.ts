@@ -3,6 +3,7 @@
 import type { CheckItem, Day, Item, Stay, Trip } from "./types";
 import { CATS, guessCat, isCat } from "./cats";
 import { cleanLL, hasLL, parseLL } from "./geo";
+import { sanitizeMoney } from "./expenses";
 import { AICONS } from "./icons";
 import { addDays, daysBetween, fmtDate, isUrl, mapsLink, money, normTime, parseISO, uid } from "./util";
 
@@ -94,6 +95,7 @@ export function sanitizeTrip(raw: any): Trip {
       ? { id: uid(), text: c, done: false }
       : { id: typeof c?.id === "string" ? c.id : uid(), text: String(c?.text || ""), done: !!c?.done })
     .filter((c: CheckItem) => c.text);
+  Object.assign(t, sanitizeMoney(raw));
   if (t.start) syncDaysToRange(t);
   return t;
 }

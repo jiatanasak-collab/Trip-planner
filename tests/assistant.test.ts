@@ -84,3 +84,22 @@ describe("ผู้ช่วย AI: เครื่องมือแก้ท�
     expect(s.changes).toBe(2);
   });
 });
+
+describe("ผู้ช่วย AI: บันทึกค่าใช้จ่าย", () => {
+  it("เพิ่มค่าใช้จ่ายด้วยชื่อคน สร้างคนที่ยังไม่มี และหารทุกคนเมื่อไม่ระบุ", () => {
+    const s = setup();
+    const r = s.run("add_expenses", { expenses: [
+      { title: "โรงแรม Tokyo", amount: 18000, currency: "thb", paidBy: "บิ๊ก", splitAmong: ["บิ๊ก", "แฟน"], date: "2027-01-16" },
+      { title: "ราเมง", amount: 2400, paidBy: "แฟน" },
+      { title: "", amount: 5, paidBy: "บิ๊ก" },
+    ] });
+    expect(r.added).toHaveLength(2);
+    expect(r.errors).toHaveLength(1);
+    const t = s.trip;
+    expect(t.people!.map((p) => p.name)).toEqual(["บิ๊ก", "แฟน"]);
+    expect(t.expenses![0]).toMatchObject({ title: "โรงแรม Tokyo", currency: "THB", date: "2027-01-16" });
+    expect(t.expenses![1]).toMatchObject({ currency: "JPY", splitAmong: t.people!.map((p) => p.id) });
+    s.run("delete_expenses", { ids: [t.expenses![1].id] });
+    expect(s.trip.expenses).toHaveLength(1);
+  });
+});

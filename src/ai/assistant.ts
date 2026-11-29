@@ -34,6 +34,12 @@ export function tripContext(t: Trip) {
         done: it.done || undefined, pinned: hasLL(it),
       })),
     })),
+    people: (t.people || []).map((p) => p.name),
+    expenses: (t.expenses || []).map((e) => ({
+      id: e.id, title: e.title, amount: e.amount, currency: e.currency, date: e.date || undefined,
+      paidBy: (t.people || []).find((p) => p.id === e.paidBy)?.name,
+      splitAmong: e.splitAmong.map((id) => (t.people || []).find((p) => p.id === id)?.name).filter(Boolean),
+    })),
     stays: t.stays.map((s) => ({
       id: s.id, name: s.name, address: s.address || undefined, checkInDay: s.startDay + 1, nights: s.nights,
       cost: s.cost || undefined, pinned: hasLL(s),
@@ -55,6 +61,7 @@ export function instructions(t: Trip): string {
 - ห้ามแต่งข้อมูลที่ไม่แน่ใจ เช่น ราคาหรือเวลาเปิดปิดเจาะจง ห้ามลบอะไรที่ผู้ใช้ไม่ได้สั่งลบ
 - ค่าที่พักใส่ในที่พัก (stays) ไม่ต้องซ้ำในกิจกรรม
 - ถ้าผู้ใช้แนบรูป (เช่น ตั๋ว ใบจอง ภาพหน้าจอแผนที่ เมนู หรือรูปสถานที่) ให้อ่านรายละเอียดจากรูปแล้วทำตามที่สั่ง เช่น ใส่เวลา/เลขที่จองลงกิจกรรมหรือที่พัก ถ้ารูปอ่านไม่ชัดให้บอกตรงๆ
+- ค่าใช้จ่ายจริงที่มีคนออกเงินไปก่อน (หารเงิน) ให้บันทึกด้วย add_expenses อ้างถึงคนด้วยชื่อใน people ถ้ายังไม่มีชื่อนั้นเครื่องมือจะเพิ่มให้ ถ้าผู้ใช้พูดว่า "ผม/ฉัน/เรา" และ people มีชื่อเดียวที่น่าจะเป็นผู้ใช้ไม่ชัดเจน ให้ถามก่อนว่าชื่ออะไร ถ้าไม่บอกว่าหารกับใคร ให้หารทุกคน; สกุลเงินตามที่ผู้ใช้บอกหรือที่เห็นในใบเสร็จ
 - ผู้ใช้กด "ย้อนกลับ" ได้ทุกครั้ง จึงแก้ตามคำสั่งได้เลยไม่ต้องถามยืนยัน
 
 ข้อมูลทริปปัจจุบัน (JSON):
@@ -226,6 +233,70 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
         });
         onChange(n);
         return { saved: n, errors };
+      },
+    },
+    {
+      name: "add_expenses",
+      description: "บันทึกค่าใช้จ่ายที่มีคนออกเงินไปก่อน (ไว้หารเงิน) paidBy และ splitAmong ใช้ชื่อคน ถ้าไม่มีชื่อนั้นในทริปจะเพิ่มคนให้อัตโนมัติ splitAmong เว้นว่าง = หารทุกคน คืน id ที่เพิ่ม",
+      inputSchema: {
+        type: "object",
+        properties: {
+          expenses: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" }, amount: { type: "number" }, currency: { type: "string", description: "รหัส 3 ตัว เช่น THB JPY" },
+                paidBy: { type: "string", description: "ชื่อคนที่จ่าย" }, splitAmong: { type: "array", items: { type: "string" }, description: "ชื่อคนที่หาร เว้นว่าง = ทุกคน" },
+                date: { type: "string", description: "YYYY-MM-DD" }, note: { type: "string" },
+              },
+              required: ["title", "amount", "paidBy"],
+            },
+          },
+        },
+        required: ["expenses"],
+      },
+      execute(input: Record<string, unknown>) {
+        const list = Array.isArray(input.expenses) ? input.expenses.slice(0, 50) : [];
+        const ids: string[] = []; const errors: string[] = [];
+        apply((d) => {
+          d.people = d.people || [];
+          d.expenses = d.expenses || [];
+          const personId = (name: unknown) => {
+            const n = String(name ?? "").trim().slice(0, 60);
+            if (!n) return "";
+            let p = d.people!.find((x) => x.name.toLowerCase() === n.toLowerCase());
+            if (!p) { p = { id: uid(), name: n }; d.people!.push(p); }
+            return p.id;
+          };
+          for (const c of list as any[]) {
+            const amount = Math.max(0, num(c?.amount) || 0);
+            const title = str(c?.title, 200)?.trim();
+            const payer = personId(c?.paidBy);
+            if (!title || !amount || !payer) { errors.push(`ข้อมูลไม่ครบ: ${title || "(ไม่มีชื่อ)"}`); continue; }
+            const named = Array.isArray(c.splitAmong) ? c.splitAmong.map(personId).filter(Boolean) : [];
+            const split = named.length ? [...new Set(named)] : d.people!.map((p) => p.id);
+            const date = typeof c.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.date) ? c.date : "";
+            const cur = typeof c.currency === "string" && /^[A-Za-z]{3}$/.test(c.currency) ? c.currency.toUpperCase() : d.currency;
+            const e = { id: uid(), title, amount, currency: cur, paidBy: payer, splitAmong: split as string[], date, note: str(c.note, 1000) || "", created: Date.now() };
+            d.expenses.push(e);
+            ids.push(e.id);
+          }
+        });
+        onChange(ids.length);
+        return { added: ids, errors };
+      },
+    },
+    {
+      name: "delete_expenses",
+      description: "ลบรายการค่าใช้จ่ายตาม id ใช้เฉพาะเมื่อผู้ใช้สั่งลบ",
+      inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] },
+      execute(input: Record<string, unknown>) {
+        const ids = new Set((Array.isArray(input.ids) ? input.ids : []).map(String));
+        let n = 0;
+        apply((d) => { const before = (d.expenses || []).length; d.expenses = (d.expenses || []).filter((e) => !ids.has(e.id)); n = before - d.expenses.length; });
+        onChange(n);
+        return { deleted: n };
       },
     },
     {

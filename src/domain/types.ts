@@ -71,6 +71,38 @@ export interface Trip {
   updated: number;
   /** แชร์ให้คนที่เข้าหน้านี้ได้เห็นและแก้ร่วมกัน (เฉพาะหน้า artifact) */
   shared?: boolean;
+  /** คนในทริป (ใช้หารเงิน) */
+  people?: Person[];
+  /** ค่าใช้จ่ายจริงที่มีคนออกเงินไปก่อน */
+  expenses?: Expense[];
+  /** การโอนเงินคืนที่บันทึกไว้แล้ว */
+  settlements?: Settlement[];
+}
+
+export interface Person { id: string; name: string }
+
+export interface Expense {
+  id: string;
+  title: string;
+  amount: number;
+  currency: string;
+  /** id ของคนที่ออกเงิน */
+  paidBy: string;
+  /** id ของคนที่หารค่านี้ (หารเท่ากัน) */
+  splitAmong: string[];
+  /** "YYYY-MM-DD" หรือ "" */
+  date: string;
+  note: string;
+  created: number;
+}
+
+export interface Settlement {
+  id: string;
+  from: string;
+  to: string;
+  amount: number;
+  currency: string;
+  date: string;
 }
 
 /** ประเทศที่ผู้ใช้ติ๊กเองว่าเคยไป (key = ISO 3166-1 numeric เช่น "392") */
