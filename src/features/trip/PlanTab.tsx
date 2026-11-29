@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { aiErrorText, aiNotes } from "../../ai/client";
+import { ClampText } from "../../components/ClampText";
 import { Aic, Ic } from "../../components/Icon";
 import { PinBtns, Spin } from "../../components/common";
 import { AICONS, itemIcon } from "../../domain/icons";
@@ -141,7 +142,7 @@ export function PlanTab({ t }: { t: Trip }) {
                         )}
                         {it.cost ? <span>{money(it.cost, t.currency)}</span> : null}
                       </div>
-                      {it.note && <div className="note">{it.note}</div>}
+                      {it.note && <ClampText className="note" text={it.note} />}
                     </div>
                     <div className="acts">
                       <input type="checkbox" className="cb" title="ไปแล้ว" checked={it.done}

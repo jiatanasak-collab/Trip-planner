@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ClampText } from "../../components/ClampText";
 import { Ic } from "../../components/Icon";
 import { CURRENCIES } from "../../domain/cats";
 import { expensesText, personName, summarize, todayISO } from "../../domain/expenses";
@@ -119,7 +120,7 @@ export function MoneyTab({ t }: { t: Trip }) {
                     <span><b>{personName(t, e.paidBy)}</b> จ่าย</span>
                     <span>{all ? `หารทุกคน (${e.splitAmong.length})` : "หาร " + e.splitAmong.map((id) => personName(t, id)).join(", ")}</span>
                   </div>
-                  {e.note && <div className="exp-note">{e.note}</div>}
+                  {e.note && <ClampText className="exp-note" text={e.note} />}
                 </div>
                 <div className="exp-amt">{money(e.amount, e.currency)}</div>
                 <div className="exp-acts">

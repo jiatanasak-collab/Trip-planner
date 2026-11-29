@@ -1,3 +1,4 @@
+import { ClampText } from "../../components/ClampText";
 import { Ic } from "../../components/Icon";
 import { PinBtns } from "../../components/common";
 import { hasLL } from "../../domain/geo";
@@ -32,7 +33,7 @@ export function StaysTab({ t }: { t: Trip }) {
                 {s.cost ? money(s.cost, t.currency) : ""}{s.cost && s.booking ? " · " : ""}{s.booking ? "เลขที่จอง " + s.booking : ""}
               </div>
             ) : null}
-            {s.note && <div className="meta" style={{ whiteSpace: "pre-wrap" }}>{s.note}</div>}
+            {s.note && <ClampText className="meta" style={{ whiteSpace: "pre-wrap" }} text={s.note} />}
             <div className="links">
               <PinBtns q={hasLL(s) && !s.map ? s.lat + "," + s.lng : stayQuery(s)} label="ปักหมุดบนแผนที่" />
               <label className="check" style={{ border: "none", padding: "0 6px", gap: 6, fontSize: 13 }}>

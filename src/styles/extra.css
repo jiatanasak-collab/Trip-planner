@@ -104,3 +104,8 @@
   .exp{grid-template-columns:1fr auto}
   .exp-acts{grid-column:1/-1;justify-content:flex-end;margin-top:-6px}
 }
+
+/* หมายเหตุยาว: ย่อเหลือ 3 บรรทัด + ปุ่มดูเพิ่ม/ย่อ */
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.more-btn{border:none;background:none;padding:2px 0;margin-top:2px;color:var(--gold);font-size:12px;cursor:pointer;letter-spacing:.02em}
+.more-btn:hover{text-decoration:underline}
