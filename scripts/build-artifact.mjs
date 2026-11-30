@@ -23,6 +23,7 @@ const fonts = [...html.matchAll(/<link[^>]+fonts\.googleapis\.com\/css2[^>]+>/g)
 // หน้า artifact ไม่ต้องมี <html>/<head>/<body> เอง (ระบบห่อให้ตอน publish)
 const page = `<title>สมุดแผนเที่ยว</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="artifact-thumbnail" href="thumb.png">
 <meta name="theme-color" content="#0d0e11">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,4 +40,5 @@ ${js}
 mkdirSync("artifact", { recursive: true });
 writeFileSync("artifact/index.html", page);
 copyFileSync("node_modules/world-atlas/countries-50m.json", "artifact/countries-50m.json");
+copyFileSync("scripts/thumb.png", "artifact/thumb.png");
 console.log(`artifact/index.html ${(page.length / 1024).toFixed(0)} KB + countries-50m.json`);

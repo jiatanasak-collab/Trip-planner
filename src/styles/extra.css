@@ -109,3 +109,7 @@
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .more-btn{border:none;background:none;padding:2px 0;margin-top:2px;color:var(--gold);font-size:12px;cursor:pointer;letter-spacing:.02em}
 .more-btn:hover{text-decoration:underline}
+
+/* โลโก้แอป (ไอคอนสมุดแผนเที่ยว) */
+.logo{background:none;border-radius:11px;width:44px;height:44px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.logo img{width:100%;height:100%;display:block;border-radius:11px}
