@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { AttachmentStrip, pickAndUpload, useCanAttach } from "../../components/Attachments";
 import { ClampText } from "../../components/ClampText";
 import { Ic } from "../../components/Icon";
 import { PinBtns } from "../../components/common";
@@ -11,6 +13,8 @@ import { StayForm } from "../forms/StayForm";
 export function StaysTab({ t }: { t: Trip }) {
   const app = useApp();
   const gaps = stayGaps(t);
+  const canAttach = useCanAttach();
+  const [uploading, setUploading] = useState<string | null>(null);
   return (
     <>
       {gaps.length > 0 && t.days.length > 1 && (
@@ -34,6 +38,7 @@ export function StaysTab({ t }: { t: Trip }) {
               </div>
             ) : null}
             {s.note && <ClampText className="meta" style={{ whiteSpace: "pre-wrap" }} text={s.note} />}
+            {s.files && s.files.length > 0 && <AttachmentStrip files={s.files} onOpen={(i) => app.viewFiles(s.files!, i)} />}
             <div className="links">
               <PinBtns q={hasLL(s) && !s.map ? s.lat + "," + s.lng : stayQuery(s)} label="ปักหมุดบนแผนที่" />
               <label className="check" style={{ border: "none", padding: "0 6px", gap: 6, fontSize: 13 }}>
@@ -44,6 +49,16 @@ export function StaysTab({ t }: { t: Trip }) {
             </div>
           </div>
           <div className="acts" style={{ display: "flex", gap: 2 }}>
+            {canAttach && (
+              <button className="iconbtn" title="แนบใบจอง" disabled={uploading === s.id}
+                onClick={() => pickAndUpload(
+                  (add) => app.updateTrip(t.id, (d) => { const x = d.stays.find((y) => y.id === s.id); if (x) x.files = [...(x.files || []), ...add]; }),
+                  app.toast,
+                  (b) => setUploading(b ? s.id : null),
+                )}>
+                {uploading === s.id ? <span className="spin" /> : <Ic n="attach" />}
+              </button>
+            )}
             <button className="iconbtn" title="แก้ไข" onClick={() => app.openModal(<StayForm tripId={t.id} stayId={s.id} />)}><Ic n="edit" /></button>
             <button className="iconbtn" title="ลบ" onClick={() => app.confirm(`ลบที่พัก "${s.name}"?`, "ลบ", () => app.updateTrip(t.id, (d) => { d.stays = d.stays.filter((x) => x.id !== s.id); }))}><Ic n="trash" /></button>
           </div>

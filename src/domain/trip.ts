@@ -1,6 +1,6 @@
 // โมเดลทริป: สร้าง, ตรวจข้อมูลนำเข้า, จัดวันตามช่วงวันที่, ที่พัก และงบประมาณ
 // logic ย้ายจากต้นแบบแบบตรงตัว เปลี่ยนแค่ให้เป็นฟังก์ชันล้วนที่ทดสอบได้
-import type { CheckItem, Day, Item, Stay, Trip } from "./types";
+import type { Attachment, CheckItem, Day, Item, Stay, Trip } from "./types";
 import { CATS, guessCat, isCat } from "./cats";
 import { cleanLL, hasLL, parseLL } from "./geo";
 import { sanitizeMoney } from "./expenses";
@@ -34,6 +34,19 @@ export function syncDaysToRange(trip: Trip): void {
 
 const str = (v: unknown, max: number) => String(v ?? "").slice(0, max);
 
+/** ตรวจรายการไฟล์แนบ (คืน undefined ถ้าไม่มี) */
+export function sanitizeFiles(raw: unknown): Attachment[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = raw
+    .filter((f: any) => f && typeof f.id === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(f.id))
+    .map((f: any): Attachment => ({
+      id: f.id, name: str(f.name, 200) || "ไฟล์แนบ",
+      type: typeof f.type === "string" ? f.type.slice(0, 80) : "",
+      added: Number(f.added) || Date.now(),
+    }));
+  return out.length ? out : undefined;
+}
+
 function sanitizeItem(it: any): Item {
   const out: Item = {
     id: typeof it?.id === "string" ? it.id : uid(),
@@ -48,6 +61,8 @@ function sanitizeItem(it: any): Item {
   if (typeof it?.icon === "string" && it.icon && /^[a-z]+$/.test(it.icon)) out.icon = it.icon;
   const ll = cleanLL(it) || parseLL(it?.place);
   if (ll) { out.lat = ll.lat; out.lng = ll.lng; }
+  const files = sanitizeFiles(it?.files);
+  if (files) out.files = files;
   return out;
 }
 
@@ -66,6 +81,8 @@ function sanitizeStay(s: any): Stay {
   if (typeof s?.visited === "boolean") out.visited = s.visited;
   const ll = cleanLL(s) || parseLL(s?.map);
   if (ll) { out.lat = ll.lat; out.lng = ll.lng; }
+  const files = sanitizeFiles(s?.files);
+  if (files) out.files = files;
   return out;
 }
 
@@ -96,6 +113,8 @@ export function sanitizeTrip(raw: any): Trip {
       : { id: typeof c?.id === "string" ? c.id : uid(), text: String(c?.text || ""), done: !!c?.done })
     .filter((c: CheckItem) => c.text);
   Object.assign(t, sanitizeMoney(raw));
+  const tf = sanitizeFiles(raw.files);
+  if (tf) t.files = tf;
   if (t.start) syncDaysToRange(t);
   return t;
 }

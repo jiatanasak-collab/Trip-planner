@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { AttachEditor, useCanAttach, useDraftFiles } from "../../components/Attachments";
 import { hasLL, parseLL } from "../../domain/geo";
 import { stayClash } from "../../domain/trip";
 import type { Stay } from "../../domain/types";
@@ -10,6 +11,8 @@ export function StayForm({ tripId, stayId, dayIdx = 0 }: { tripId: string; stayI
   const [err, setErr] = useState("");
   const t = app.trips[tripId];
   const orig = stayId ? t?.stays.find((x) => x.id === stayId) : undefined;
+  const draft = useDraftFiles(orig?.files, () => Object.keys(app.trips).map((id) => app.getTrip(id)!).filter(Boolean));
+  const canAttach = useCanAttach();
   if (!t || (stayId && !orig)) return null;
   const s: Partial<Stay> = orig || { name: "", address: "", map: "", startDay: dayIdx, nights: 1, cost: 0, booking: "", note: "" };
   const n = Math.max(1, t.days.length);
@@ -38,10 +41,12 @@ export function StayForm({ tripId, stayId, dayIdx = 0 }: { tripId: string; stayI
       const resetLL = !ll && x && (x.name !== data.name || x.address !== data.address);
       if (!x) { x = { id: uid() } as Stay; d.stays.push(x); }
       Object.assign(x, data);
+      if (draft.files.length) x.files = draft.files; else delete x.files;
       if (ll) { x.lat = ll.lat; x.lng = ll.lng; }
       else if (resetLL) { delete x.lat; delete x.lng; }
       d.stays.sort((a, b) => a.startDay - b.startDay);
     });
+    draft.markSaved();
     app.closeModal();
   };
 
@@ -72,6 +77,8 @@ export function StayForm({ tripId, stayId, dayIdx = 0 }: { tripId: string; stayI
         </div>
         <label className="f">หมายเหตุ</label>
         <textarea className="txt" rows={2} name="note" defaultValue={s.note} placeholder="เช่น เช็กอิน 15:00, มีอาหารเช้า" />
+        {(canAttach || draft.files.length > 0) && <label className="f">รูป / ไฟล์แนบ <span style={{ opacity: .7 }}>เช่น ใบยืนยันการจอง</span></label>}
+        <AttachEditor files={draft.files} onChange={draft.setFiles} onError={app.toast} />
         <div className="err">{err}</div>
         <div className="foot">
           <button type="button" className="btn" onClick={app.closeModal}>ยกเลิก</button>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { aiErrorText, aiNotes } from "../../ai/client";
+import { AttachEditor, useCanAttach, useDraftFiles } from "../../components/Attachments";
 import { Aic, Ic } from "../../components/Icon";
 import { Spin } from "../../components/common";
 import { CATS, CAT_KEYS, guessCat } from "../../domain/cats";
@@ -24,6 +25,8 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
   const [note, setNote] = useState(it.note || "");
   const [time, setTime] = useState(it.time || "");
   const [busy, setBusy] = useState(false);
+  const allTrips = () => Object.keys(app.trips).map((id) => app.getTrip(id)!).filter(Boolean);
+  const draft = useDraftFiles(orig?.files, allTrips);
 
   if (!t || !day || (itemId && !orig)) return null;
   const autoIcon = itemIcon({ title, place, cat });
@@ -60,6 +63,7 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
       const apply = (x: Item) => {
         Object.assign(x, data);
         if (!x.icon) delete x.icon;
+        if (draft.files.length) x.files = draft.files; else delete x.files;
         if (ll) { x.lat = ll.lat; x.lng = ll.lng; }
         else if (itemId && orig!.place !== data.place) { delete x.lat; delete x.lng; }
       };
@@ -75,6 +79,7 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
         if (data.time) target.items.sort((a, b) => timeKey(a.time) - timeKey(b.time));
       }
     });
+    draft.markSaved();
     app.closeModal();
   };
 
@@ -131,6 +136,8 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
           )}
         </div>
         <textarea className="txt" rows={3} name="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ต้องจองล่วงหน้า, ปิดวันพุธ" />
+        <AttachLabel files={draft.files} />
+        <AttachEditor files={draft.files} onChange={draft.setFiles} onError={app.toast} />
         <div className="foot">
           <button type="button" className="btn" onClick={app.closeModal}>ยกเลิก</button>
           <button className="btn primary">{itemId ? "บันทึก" : "เพิ่ม"}</button>
@@ -138,4 +145,11 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
       </form>
     </>
   );
+}
+
+/** หัวข้อ "รูป/ไฟล์แนบ" (แสดงเมื่อแนบได้หรือมีไฟล์อยู่แล้ว) */
+function AttachLabel({ files }: { files: unknown[] }) {
+  const can = useCanAttach();
+  if (!can && !files.length) return null;
+  return <label className="f">รูป / ไฟล์แนบ <span style={{ opacity: .7 }}>เช่น ตั๋ว บัตรเข้าชม ใบจอง</span></label>;
 }

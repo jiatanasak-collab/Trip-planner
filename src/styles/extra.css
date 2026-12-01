@@ -113,3 +113,33 @@
 /* โลโก้แอป (ไอคอนสมุดแผนเที่ยว) */
 .logo{background:none;border-radius:11px;width:44px;height:44px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .logo img{width:100%;height:100%;display:block;border-radius:11px}
+
+/* ไฟล์แนบ */
+.att-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.att-thumb{position:relative;padding:0;border:1px solid var(--line);border-radius:10px;overflow:visible;background:var(--field);cursor:pointer;flex:none}
+.att-thumb img{width:100%;height:100%;object-fit:cover;border-radius:9px;display:block}
+.att-thumb:hover{border-color:var(--teal)}
+.att-file{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--coral);overflow:hidden;padding:2px}
+.att-file b{font-size:12px;letter-spacing:.06em}
+.att-file small{font-size:9px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-file.big{width:96px;height:120px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.att-file.big b{font-size:20px}
+.att-x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:none;background:var(--coral);color:var(--on-accent);cursor:pointer;font-size:13px;line-height:1}
+.att-editor{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:6px}
+.doc-list{display:flex;flex-direction:column;margin-top:6px}
+.doc-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.doc-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ดูไฟล์เต็มจอ */
+.viewer{position:fixed;inset:0;z-index:40;background:rgba(5,5,8,.94);display:flex;flex-direction:column;padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)}
+.viewer-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.viewer-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.viewer-count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.viewer-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+.viewer-body img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;cursor:zoom-in;background:#fff}
+.viewer-body.zoom{overflow:auto;display:block}
+.viewer-body.zoom img{max-width:none;max-height:none;cursor:zoom-out}
+.viewer-doc{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.viewer-doc p{margin:0;max-width:80vw;overflow-wrap:anywhere}
+.viewer-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(21,23,28,.85);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.viewer-nav.prev{left:calc(10px + env(safe-area-inset-left, 0px))}
+.viewer-nav.next{right:calc(10px + env(safe-area-inset-right, 0px))}

@@ -21,6 +21,18 @@ export interface Item {
   icon?: string;
   lat?: number;
   lng?: number;
+  /** รูป/PDF ที่แนบ เช่น ตั๋วหรือบัตรเข้าชม */
+  files?: Attachment[];
+}
+
+/** ไฟล์ที่แนบ (เก็บไฟล์จริงในพื้นที่เก็บไฟล์ของหน้า artifact, ที่นี่เก็บแค่รหัสอ้างอิง) */
+export interface Attachment {
+  /** รหัสไฟล์ (asset id) */
+  id: string;
+  name: string;
+  /** เช่น image/jpeg, application/pdf */
+  type: string;
+  added: number;
 }
 
 export interface Day {
@@ -46,6 +58,7 @@ export interface Stay {
   visited?: boolean;
   lat?: number;
   lng?: number;
+  files?: Attachment[];
 }
 
 export interface CheckItem {
@@ -77,6 +90,8 @@ export interface Trip {
   expenses?: Expense[];
   /** การโอนเงินคืนที่บันทึกไว้แล้ว */
   settlements?: Settlement[];
+  /** เอกสารของทั้งทริป (แท็บบันทึก) เช่น ตั๋วเครื่องบิน ประกันเดินทาง */
+  files?: Attachment[];
 }
 
 export interface Person { id: string; name: string }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { aiErrorText, aiNotes } from "../../ai/client";
+import { AttachmentStrip, pickAndUpload, useCanAttach } from "../../components/Attachments";
 import { ClampText } from "../../components/ClampText";
 import { Aic, Ic } from "../../components/Icon";
 import { PinBtns, Spin } from "../../components/common";
@@ -43,6 +44,8 @@ export function useAiNotes(t: Trip) {
 export function PlanTab({ t }: { t: Trip }) {
   const app = useApp();
   const notes = useAiNotes(t);
+  const canAttach = useCanAttach();
+  const [uploading, setUploading] = useState<string | null>(null);
   const upd = (fn: (d: Trip) => void) => app.updateTrip(t.id, fn);
 
   if (!t.days.length) {
@@ -143,12 +146,23 @@ export function PlanTab({ t }: { t: Trip }) {
                         {it.cost ? <span>{money(it.cost, t.currency)}</span> : null}
                       </div>
                       {it.note && <ClampText className="note" text={it.note} />}
+                      {it.files && it.files.length > 0 && <AttachmentStrip files={it.files} onOpen={(i) => app.viewFiles(it.files!, i)} />}
                     </div>
                     <div className="acts">
                       <input type="checkbox" className="cb" title="ไปแล้ว" checked={it.done}
                         onChange={(e) => { const v = e.target.checked; dayUpd((x) => { const y = x.items.find((z) => z.id === it.id); if (y) y.done = v; }); }} />
                       <button className="iconbtn" title="เลื่อนขึ้น" disabled={ii === 0} onClick={() => move(-1)}><Ic n="up" /></button>
                       <button className="iconbtn" title="เลื่อนลง" disabled={ii === d.items.length - 1} onClick={() => move(1)}><Ic n="down" /></button>
+                      {canAttach && (
+                        <button className="iconbtn" title="แนบรูป/ตั๋ว" disabled={uploading === it.id}
+                          onClick={() => pickAndUpload(
+                            (add) => dayUpd((x) => { const y = x.items.find((z) => z.id === it.id); if (y) y.files = [...(y.files || []), ...add]; }),
+                            app.toast,
+                            (b) => setUploading(b ? it.id : null),
+                          )}>
+                          {uploading === it.id ? <span className="spin" /> : <Ic n="attach" />}
+                        </button>
+                      )}
                       <button className="iconbtn" title="แก้ไข" onClick={() => app.openModal(<ItemForm tripId={t.id} dayId={d.id} itemId={it.id} />)}><Ic n="edit" /></button>
                       <button className="iconbtn" title="ลบ" onClick={() => app.confirm(`ลบ "${it.title}"?`, "ลบ", () => dayUpd((x) => { x.items = x.items.filter((y) => y.id !== it.id); }))}><Ic n="trash" /></button>
                     </div>

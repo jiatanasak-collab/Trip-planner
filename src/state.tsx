@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ZoomTransform } from "d3-zoom";
 import { aiAvailable } from "./ai/client";
-import type { Journal, Trip } from "./domain/types";
+import { FileViewer } from "./components/Attachments";
+import type { Attachment, Journal, Trip } from "./domain/types";
 import type { TripStore } from "./store/TripStore";
 
 export type TabKey = "plan" | "map" | "stays" | "budget" | "money" | "check" | "notes";
@@ -38,6 +39,8 @@ interface AppCtx {
   openModal: (node: ReactNode, wide?: boolean) => void;
   closeModal: () => void;
   confirm: (msg: string, okLabel: string, fn: () => void) => void;
+  /** เปิดดูไฟล์แนบเต็มจอ */
+  viewFiles: (files: Attachment[], index: number) => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -60,6 +63,8 @@ export function AppProvider({ store, children }: { store: TripStore; children: R
   const [journal, setJournal] = useState<Journal>({ countries: {} });
   const [ai, setAi] = useState(false);
   const [ui, setUiState] = useState<UiState>({ ...readHash(), tab: "plan", homeTab: "trips", country: null, mapDay: null });
+  const [viewer, setViewer] = useState<{ files: Attachment[]; index: number } | null>(null);
+  const viewFiles = useCallback((files: Attachment[], index: number) => setViewer({ files, index }), []);
   const [modal, setModal] = useState<{ node: ReactNode; wide?: boolean } | null>(null);
   const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
   const zoomT = useRef<Record<string, ZoomTransform>>({});
@@ -182,8 +187,8 @@ export function AppProvider({ store, children }: { store: TripStore; children: R
   }, [modal]);
 
   const value = useMemo<AppCtx>(() => ({
-    store, loaded, trips, journal, ai, ui, setUi, go, updateTrip, saveTrip, getTrip, removeTrip, updateJournal, zoomT, toast, openModal, closeModal, confirm,
-  }), [store, loaded, trips, journal, ai, ui, setUi, go, updateTrip, saveTrip, getTrip, removeTrip, updateJournal, toast, openModal, closeModal, confirm]);
+    store, loaded, trips, journal, ai, ui, setUi, go, updateTrip, saveTrip, getTrip, removeTrip, updateJournal, zoomT, toast, openModal, closeModal, confirm, viewFiles,
+  }), [store, loaded, trips, journal, ai, ui, setUi, go, updateTrip, saveTrip, getTrip, removeTrip, updateJournal, toast, openModal, closeModal, confirm, viewFiles]);
 
   return (
     <Ctx.Provider value={value}>
@@ -193,6 +198,7 @@ export function AppProvider({ store, children }: { store: TripStore; children: R
           <div className={"card modal" + (modal.wide ? " wide" : "")} role="dialog" aria-modal="true">{modal.node}</div>
         </div>
       )}
+      {viewer && <FileViewer files={viewer.files} index={viewer.index} onClose={() => setViewer(null)} />}
       {toasts.map((t, i) => (
         <div key={t.id} className="toast" style={i ? { bottom: 20 + i * 52 } : undefined}>{t.msg}</div>
       ))}
