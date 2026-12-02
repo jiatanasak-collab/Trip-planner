@@ -36,3 +36,8 @@ export function fmtCost(t: Pick<Trip, "currency" | "fx">, amount: number, cur?: 
 /** สกุลเงินล่าสุดที่ใช้ในทริปนี้ (ไว้เป็นค่าเริ่มต้นของช่องถัดไป) */
 export const lastCur = (t: Pick<Trip, "currency" | "fx" | "lastCur">) =>
   t.lastCur && tripCurs(t).includes(t.lastCur) ? t.lastCur : mainCur(t);
+
+/** แปลงยอดสกุลหลักเป็นสกุลต่างประเทศ (null ถ้ายังไม่ตั้งอัตรา) */
+export function fromMain(t: Pick<Trip, "fx">, amountMain: number): number | null {
+  return t.fx && t.fx.rate > 0 ? amountMain / t.fx.rate : null;
+}
