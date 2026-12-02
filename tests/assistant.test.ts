@@ -103,3 +103,16 @@ describe("ผู้ช่วย AI: บันทึกค่าใช้จ่�
     expect(s.trip.expenses).toHaveLength(1);
   });
 });
+
+describe("ผู้ช่วย AI: สกุลเงิน", () => {
+  it("ใส่ราคาเป็นเยนในทริปที่สกุลหลักเป็นบาท", () => {
+    const s = setup();
+    // ทำให้ทริปตัวอย่างเป็น THB + JPY
+    s.run("update_items", { changes: [] });
+    const t = s.trip; t.currency = "THB"; t.fx = { currency: "JPY", rate: 0.23 };
+    s.run("update_items", { changes: [{ id: "i1", cost: 3000, costCurrency: "jpy" }, { id: "i2", cost: 500, costCurrency: "THB" }] });
+    expect(s.trip.days[0].items.find((i) => i.id === "i1")!.costCur).toBe("JPY");
+    expect("costCur" in s.trip.days[0].items.find((i) => i.id === "i2")!).toBe(false);
+    expect(tripContext(s.trip)).toMatchObject({ mainCurrency: "THB", foreignCurrency: "JPY", exchangeRate: 0.23 });
+  });
+});

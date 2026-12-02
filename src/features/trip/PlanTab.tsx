@@ -2,6 +2,7 @@ import { useState } from "react";
 import { aiErrorText, aiNotes } from "../../ai/client";
 import { AttachmentStrip, pickAndUpload, useCanAttach } from "../../components/Attachments";
 import { ClampText } from "../../components/ClampText";
+import { fmtCost, mainCur } from "../../domain/currency";
 import { Aic, Ic } from "../../components/Icon";
 import { PinBtns, Spin } from "../../components/common";
 import { AICONS, itemIcon } from "../../domain/icons";
@@ -85,7 +86,7 @@ export function PlanTab({ t }: { t: Trip }) {
       {t.days.map((d, di) => {
         const st = stayForDay(t, di);
         const last = di === t.days.length - 1;
-        const sum = daySum(d);
+        const sum = daySum(d, t);
         const places = d.items.map((i) => i.place || "").filter((p) => p && !isUrl(p));
         const allDone = d.items.length > 0 && d.items.every((i) => i.done);
         const dayUpd = (fn: (day: Trip["days"][number], d: Trip) => void) => upd((trip) => { const x = trip.days.find((y) => y.id === d.id); if (x) fn(x, trip); });
@@ -95,7 +96,7 @@ export function PlanTab({ t }: { t: Trip }) {
               <span className="day-num">วันที่ {di + 1}</span>
               {d.date && <span className="day-date">{fmtDate(d.date)}</span>}
               <input className="day-title" value={d.title} placeholder="ตั้งชื่อวันนี้ เช่น เที่ยวเมืองเก่า" onChange={(e) => dayUpd((x) => { x.title = e.target.value; })} />
-              {sum ? <span className="day-sum">{money(sum, t.currency)}</span> : null}
+              {sum ? <span className="day-sum">{money(Math.round(sum), mainCur(t))}</span> : null}
               {places.length >= 2 && <a className="iconbtn" title="ดูเส้นทางทั้งวันบนแผนที่" href={routeLink(places)} target="_blank" rel="noopener"><Ic n="route" /></a>}
               {!t.start && (
                 <button className="iconbtn" title="ลบวันนี้" onClick={() => {
@@ -143,7 +144,7 @@ export function PlanTab({ t }: { t: Trip }) {
                             <a href={navLink(it.place)} target="_blank" rel="noopener" title="นำทางไปที่นี่"><Ic n="nav" size={13} style={{ verticalAlign: -2 }} /> นำทาง</a>
                           </>
                         )}
-                        {it.cost ? <span>{money(it.cost, t.currency)}</span> : null}
+                        {it.cost ? <span>{fmtCost(t, it.cost, it.costCur)}</span> : null}
                       </div>
                       {it.note && <ClampText className="note" text={it.note} />}
                       {it.files && it.files.length > 0 && <AttachmentStrip files={it.files} onOpen={(i) => app.viewFiles(it.files!, i)} />}

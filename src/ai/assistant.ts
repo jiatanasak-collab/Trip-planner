@@ -6,6 +6,7 @@ import { stayClash, stayForDay } from "../domain/trip";
 import type { Item, Stay, Trip } from "../domain/types";
 import { normTime, timeKey, uid } from "../domain/util";
 import { getSampler, MODEL } from "./client";
+import { costCur, lastCur, mainCur } from "../domain/currency";
 
 export interface ChatTurn { role: "user" | "assistant"; content: string }
 
@@ -24,13 +25,13 @@ export async function assistantAvailable(): Promise<AssistantCaps | null> {
 export function tripContext(t: Trip) {
   return {
     name: t.name, destination: t.destination, start: t.start || null, end: t.end || null,
-    currency: t.currency, travelers: t.travelers,
+    mainCurrency: mainCur(t), foreignCurrency: t.fx?.currency || null, exchangeRate: t.fx?.rate || null, travelers: t.travelers,
     days: t.days.map((d, i) => ({
       day: i + 1, date: d.date || null, title: d.title || undefined,
       sleep: stayForDay(t, i)?.name,
       items: d.items.map((it) => ({
         id: it.id, time: it.time || undefined, title: it.title, place: it.place || undefined,
-        cat: it.cat, cost: it.cost || undefined, note: it.note ? it.note.slice(0, 160) : undefined,
+        cat: it.cat, cost: it.cost || undefined, costCurrency: it.cost ? costCur(t, it.costCur) : undefined, note: it.note ? it.note.slice(0, 160) : undefined,
         done: it.done || undefined, pinned: hasLL(it),
       })),
     })),
@@ -42,7 +43,7 @@ export function tripContext(t: Trip) {
     })),
     stays: t.stays.map((s) => ({
       id: s.id, name: s.name, address: s.address || undefined, checkInDay: s.startDay + 1, nights: s.nights,
-      cost: s.cost || undefined, pinned: hasLL(s),
+      cost: s.cost || undefined, costCurrency: s.cost ? costCur(t, s.costCur) : undefined, pinned: hasLL(s),
     })),
   };
 }
@@ -60,6 +61,7 @@ export function instructions(t: Trip): string {
 - ถ้าผู้ใช้ขอคำแนะนำสถานที่ ให้แนะนำ 2–5 แห่งพร้อมเหตุผลสั้นๆ และถามก่อนว่าจะเพิ่มลงแผนไหม ยกเว้นผู้ใช้สั่งให้เพิ่มเลย
 - ห้ามแต่งข้อมูลที่ไม่แน่ใจ เช่น ราคาหรือเวลาเปิดปิดเจาะจง ห้ามลบอะไรที่ผู้ใช้ไม่ได้สั่งลบ
 - ค่าที่พักใส่ในที่พัก (stays) ไม่ต้องซ้ำในกิจกรรม
+- เงิน: ใส่ costCurrency / currency เป็นสกุลที่ผู้ใช้บอกหรือที่เห็นในใบเสร็จ (เช่น "เยน"=JPY "บาท"=THB) ถ้าไม่บอกให้ใช้ mainCurrency ห้ามแปลงค่าเงินเอง แอปแปลงให้ตาม exchangeRate
 - ถ้าผู้ใช้แนบรูป (เช่น ตั๋ว ใบจอง ภาพหน้าจอแผนที่ เมนู หรือรูปสถานที่) ให้อ่านรายละเอียดจากรูปแล้วทำตามที่สั่ง เช่น ใส่เวลา/เลขที่จองลงกิจกรรมหรือที่พัก ถ้ารูปอ่านไม่ชัดให้บอกตรงๆ
 - ค่าใช้จ่ายจริงที่มีคนออกเงินไปก่อน (หารเงิน) ให้บันทึกด้วย add_expenses อ้างถึงคนด้วยชื่อใน people ถ้ายังไม่มีชื่อนั้นเครื่องมือจะเพิ่มให้ ถ้าผู้ใช้พูดว่า "ผม/ฉัน/เรา" และ people มีชื่อเดียวที่น่าจะเป็นผู้ใช้ไม่ชัดเจน ให้ถามก่อนว่าชื่ออะไร ถ้าไม่บอกว่าหารกับใคร ให้หารทุกคน; สกุลเงินตามที่ผู้ใช้บอกหรือที่เห็นในใบเสร็จ
 - ผู้ใช้กด "ย้อนกลับ" ได้ทุกครั้ง จึงแก้ตามคำสั่งได้เลยไม่ต้องถามยืนยัน
@@ -90,6 +92,10 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
     }
     if (c.cat !== undefined && isCat(c.cat)) it.cat = c.cat;
     if (c.cost !== undefined) it.cost = Math.max(0, num(c.cost) || 0);
+    if (typeof c.costCurrency === "string" && /^[A-Za-z]{3}$/.test(c.costCurrency)) {
+      const cc = c.costCurrency.toUpperCase();
+      if (cc === mainCur(getTrip())) delete it.costCur; else it.costCur = cc;
+    }
     if (c.note !== undefined) it.note = str(c.note, 2000) || "";
     if (c.done !== undefined) it.done = !!c.done;
     if (c.lat !== undefined || c.lng !== undefined) {
@@ -105,6 +111,7 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
     place: { type: "string", description: "ชื่อสถานที่ที่ค้นหาบน Google Maps ได้" },
     cat: { type: "string", enum: Object.keys(CATS) },
     cost: { type: "number" },
+    costCurrency: { type: "string", description: "สกุลเงินของ cost เช่น THB, JPY" },
     note: { type: "string" },
     lat: { type: "number" },
     lng: { type: "number" },
@@ -199,7 +206,7 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
         properties: {
           stays: {
             type: "array",
-            items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, address: { type: "string" }, checkInDay: { type: "integer" }, nights: { type: "integer" }, cost: { type: "number" }, note: { type: "string" }, lat: { type: "number" }, lng: { type: "number" } } },
+            items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, address: { type: "string" }, checkInDay: { type: "integer" }, nights: { type: "integer" }, cost: { type: "number" }, costCurrency: { type: "string" }, note: { type: "string" }, lat: { type: "number" }, lng: { type: "number" } } },
           },
         },
         required: ["stays"],
@@ -223,6 +230,10 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
             if (c.name !== undefined && String(c.name).trim()) s.name = str(c.name, 200)!;
             if (c.address !== undefined) s.address = str(c.address) || "";
             if (c.cost !== undefined) s.cost = Math.max(0, num(c.cost) || 0);
+            if (typeof c.costCurrency === "string" && /^[A-Za-z]{3}$/.test(c.costCurrency)) {
+              const cc = c.costCurrency.toUpperCase();
+              if (cc === mainCur(d)) delete s.costCur; else s.costCur = cc;
+            }
             if (c.note !== undefined) s.note = str(c.note, 1000) || "";
             s.startDay = startDay; s.nights = nights;
             const ll = cleanLL(c);
@@ -277,7 +288,7 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
             const named = Array.isArray(c.splitAmong) ? c.splitAmong.map(personId).filter(Boolean) : [];
             const split = named.length ? [...new Set(named)] : d.people!.map((p) => p.id);
             const date = typeof c.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.date) ? c.date : "";
-            const cur = typeof c.currency === "string" && /^[A-Za-z]{3}$/.test(c.currency) ? c.currency.toUpperCase() : d.currency;
+            const cur = typeof c.currency === "string" && /^[A-Za-z]{3}$/.test(c.currency) ? c.currency.toUpperCase() : lastCur(d);
             const e = { id: uid(), title, amount, currency: cur, paidBy: payer, splitAmong: split as string[], date, note: str(c.note, 1000) || "", created: Date.now() };
             d.expenses.push(e);
             ids.push(e.id);

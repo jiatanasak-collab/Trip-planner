@@ -77,3 +77,20 @@ describe("เก็บ/นำเข้าข้อมูลหารเงิน
     expect(summarize(t)).toEqual([]);
   });
 });
+
+describe("สกุลเงินหลัก + ต่างประเทศ", () => {
+  it("ตั้งอัตราแล้ว ค่าเงินเยนแปลงเป็นบาท แล้วหารรวมกันเป็นบาทยอดเดียว", () => {
+    const s = summarize(trip([
+      exp({ title: "โรงแรม", amount: 18000 }),
+      exp({ title: "ราเมง", amount: 2600, currency: "JPY", paidBy: "gf" }),
+    ], { currency: "THB", fx: { currency: "JPY", rate: 0.23 } }));
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ currency: "THB", total: 18598 });
+    // บิ๊กจ่าย 18000 ส่วนตัว 9299 → ได้คืน 8701
+    expect(s[0].transfers).toEqual([{ from: "gf", to: "me", amount: 8701 }]);
+  });
+  it("ยังไม่ตั้งอัตรา (rate 0) แยกสรุปตามสกุลเหมือนเดิม", () => {
+    const s = summarize(trip([exp({ amount: 100 }), exp({ amount: 1000, currency: "JPY" })], { currency: "THB", fx: { currency: "JPY", rate: 0 } }));
+    expect(s.map((x) => x.currency)).toEqual(["JPY", "THB"]);
+  });
+});

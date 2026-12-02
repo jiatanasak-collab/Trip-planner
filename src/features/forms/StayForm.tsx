@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { AttachEditor, useCanAttach, useDraftFiles } from "../../components/Attachments";
+import { CurrencyToggle } from "../../components/CurrencyToggle";
+import { costCur, lastCur, mainCur } from "../../domain/currency";
 import { hasLL, parseLL } from "../../domain/geo";
 import { stayClash } from "../../domain/trip";
 import type { Stay } from "../../domain/types";
@@ -13,6 +15,7 @@ export function StayForm({ tripId, stayId, dayIdx = 0 }: { tripId: string; stayI
   const orig = stayId ? t?.stays.find((x) => x.id === stayId) : undefined;
   const draft = useDraftFiles(orig?.files, () => Object.keys(app.trips).map((id) => app.getTrip(id)!).filter(Boolean));
   const canAttach = useCanAttach();
+  const [cur, setCur] = useState(() => (t ? (orig ? costCur(t, orig.costCur) : lastCur(t)) : "THB"));
   if (!t || (stayId && !orig)) return null;
   const s: Partial<Stay> = orig || { name: "", address: "", map: "", startDay: dayIdx, nights: 1, cost: 0, booking: "", note: "" };
   const n = Math.max(1, t.days.length);
@@ -41,6 +44,8 @@ export function StayForm({ tripId, stayId, dayIdx = 0 }: { tripId: string; stayI
       const resetLL = !ll && x && (x.name !== data.name || x.address !== data.address);
       if (!x) { x = { id: uid() } as Stay; d.stays.push(x); }
       Object.assign(x, data);
+      if (cur !== mainCur(d)) x.costCur = cur; else delete x.costCur;
+      d.lastCur = cur;
       if (draft.files.length) x.files = draft.files; else delete x.files;
       if (ll) { x.lat = ll.lat; x.lng = ll.lng; }
       else if (resetLL) { delete x.lat; delete x.lng; }
@@ -71,10 +76,13 @@ export function StayForm({ tripId, stayId, dayIdx = 0 }: { tripId: string; stayI
           </div>
           <div><label className="f">จำนวนคืน</label><input className="txt" type="number" min={1} max={60} name="nights" defaultValue={s.nights} /></div>
         </div>
-        <div className="frow">
-          <div><label className="f">ค่าที่พักรวม ({t.currency})</label><input className="txt" type="number" min={0} step="any" name="cost" defaultValue={s.cost || ""} placeholder="0" /></div>
-          <div><label className="f">เลขที่การจอง</label><input className="txt" name="booking" defaultValue={s.booking} /></div>
+        <label className="f">ค่าที่พักรวม</label>
+        <div className="cost-row">
+          <input className="txt" type="number" min={0} step="any" inputMode="decimal" name="cost" defaultValue={s.cost || ""} placeholder="0" />
+          <CurrencyToggle t={t} value={cur} onChange={setCur} extra={orig?.costCur} />
         </div>
+        <label className="f">เลขที่การจอง</label>
+        <input className="txt" name="booking" defaultValue={s.booking} />
         <label className="f">หมายเหตุ</label>
         <textarea className="txt" rows={2} name="note" defaultValue={s.note} placeholder="เช่น เช็กอิน 15:00, มีอาหารเช้า" />
         {(canAttach || draft.files.length > 0) && <label className="f">รูป / ไฟล์แนบ <span style={{ opacity: .7 }}>เช่น ใบยืนยันการจอง</span></label>}

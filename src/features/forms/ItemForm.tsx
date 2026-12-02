@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { aiErrorText, aiNotes } from "../../ai/client";
 import { AttachEditor, useCanAttach, useDraftFiles } from "../../components/Attachments";
+import { CurrencyToggle } from "../../components/CurrencyToggle";
+import { costCur, lastCur, mainCur } from "../../domain/currency";
 import { Aic, Ic } from "../../components/Icon";
 import { Spin } from "../../components/common";
 import { CATS, CAT_KEYS, guessCat } from "../../domain/cats";
@@ -24,6 +26,8 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
   const [icon, setIcon] = useState(it.icon || "");
   const [note, setNote] = useState(it.note || "");
   const [time, setTime] = useState(it.time || "");
+  const t0 = app.trips[tripId];
+  const [cur, setCur] = useState(() => (t0 ? (orig ? costCur(t0, orig.costCur) : lastCur(t0)) : "THB"));
   const [busy, setBusy] = useState(false);
   const allTrips = () => Object.keys(app.trips).map((id) => app.getTrip(id)!).filter(Boolean);
   const draft = useDraftFiles(orig?.files, allTrips);
@@ -62,6 +66,7 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
       const target = d.days.find((x) => x.id === targetId) || src;
       const apply = (x: Item) => {
         Object.assign(x, data);
+        if (cur !== mainCur(d)) x.costCur = cur; else delete x.costCur;
         if (!x.icon) delete x.icon;
         if (draft.files.length) x.files = draft.files; else delete x.files;
         if (ll) { x.lat = ll.lat; x.lng = ll.lng; }
@@ -78,6 +83,7 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
         // กิจกรรมใหม่ที่มีเวลา ให้เรียงตามเวลาทันที
         if (data.time) target.items.sort((a, b) => timeKey(a.time) - timeKey(b.time));
       }
+      d.lastCur = cur;
     });
     draft.markSaved();
     app.closeModal();
@@ -106,7 +112,13 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
               {CAT_KEYS.map((k) => <option key={k} value={k}>{CATS[k].label}</option>)}
             </select>
           </div>
-          <div><label className="f">ค่าใช้จ่าย ({t.currency})</label><input className="txt" type="number" min={0} step="any" name="cost" defaultValue={it.cost || ""} placeholder="0" /></div>
+          <div>
+            <label className="f">ค่าใช้จ่าย</label>
+            <div className="cost-row">
+              <input className="txt" type="number" min={0} step="any" inputMode="decimal" name="cost" defaultValue={it.cost || ""} placeholder="0" />
+              <CurrencyToggle t={t} value={cur} onChange={setCur} extra={orig?.costCur} />
+            </div>
+          </div>
         </div>
         <label className="f">ไอคอน</label>
         <div className="iconpick">

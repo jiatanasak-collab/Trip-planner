@@ -17,6 +17,8 @@ export interface Item {
   note: string;
   /** "ไปแล้ว" */
   done: boolean;
+  /** สกุลเงินของ cost (ไม่ระบุ = สกุลหลักของทริป) */
+  costCur?: string;
   /** ไอคอนที่ผู้ใช้เลือกเอง ถ้าไม่มีจะเลือกอัตโนมัติ */
   icon?: string;
   lat?: number;
@@ -53,6 +55,8 @@ export interface Stay {
   startDay: number;
   nights: number;
   cost: number;
+  /** สกุลเงินของ cost (ไม่ระบุ = สกุลหลักของทริป) */
+  costCur?: string;
   booking: string;
   note: string;
   visited?: boolean;
@@ -90,6 +94,10 @@ export interface Trip {
   expenses?: Expense[];
   /** การโอนเงินคืนที่บันทึกไว้แล้ว */
   settlements?: Settlement[];
+  /** สกุลเงินต่างประเทศของทริป และอัตราแลกเปลี่ยน (1 หน่วย = rate ของสกุลหลัก) */
+  fx?: { currency: string; rate: number };
+  /** สกุลเงินที่เลือกใช้ล่าสุด (ค่าเริ่มต้นของช่องใส่เงินถัดไป) */
+  lastCur?: string;
   /** เอกสารของทั้งทริป (แท็บบันทึก) เช่น ตั๋วเครื่องบิน ประกันเดินทาง */
   files?: Attachment[];
 }

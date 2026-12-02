@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { ClampText } from "../../components/ClampText";
 import { Ic } from "../../components/Icon";
-import { CURRENCIES } from "../../domain/cats";
+import { CurrencyToggle } from "../../components/CurrencyToggle";
+import { curName, fmtCost, lastCur } from "../../domain/currency";
 import { expensesText, personName, summarize, todayISO } from "../../domain/expenses";
 import type { Expense, Trip } from "../../domain/types";
 import { fmtDate, money, uid } from "../../domain/util";
@@ -72,6 +73,9 @@ export function MoneyTab({ t }: { t: Trip }) {
             {sums.length > 0 && <button className="btn sm ghost" onClick={copy}><Ic n="copy" /> คัดลอกสรุป</button>}
           </div>
           {sums.length === 0 && <p className="hint" style={{ margin: "6px 0 0" }}>ยังไม่มีค่าใช้จ่าย กด "เพิ่มค่าใช้จ่าย" ด้านล่าง</p>}
+          {sums.length > 0 && t.fx && t.fx.rate > 0 && (t.expenses || []).some((e) => e.currency === t.fx!.currency) && (
+            <p className="hint" style={{ margin: "4px 0 0" }}>ค่าที่จ่ายเป็น{curName(t.fx.currency)} แปลงเป็น{curName(t.currency)}ที่อัตรา 1 {t.fx.currency} = {t.fx.rate} {t.currency}</p>
+          )}
           {sums.map((s) => (
             <div key={s.currency} className="cur-block">
               <div className="cur-total">รวม <b>{money(s.total, s.currency)}</b></div>
@@ -122,7 +126,7 @@ export function MoneyTab({ t }: { t: Trip }) {
                   </div>
                   {e.note && <ClampText className="exp-note" text={e.note} />}
                 </div>
-                <div className="exp-amt">{money(e.amount, e.currency)}</div>
+                <div className="exp-amt">{fmtCost(t, e.amount, e.currency)}</div>
                 <div className="exp-acts">
                   <button className="iconbtn" title="แก้ไข" onClick={() => app.openModal(<ExpenseForm tripId={t.id} expenseId={e.id} />)}><Ic n="edit" /></button>
                   <button className="iconbtn" title="ลบ" onClick={() => app.confirm(`ลบ "${e.title}"?`, "ลบ", () => app.updateTrip(t.id, (d) => { d.expenses = (d.expenses || []).filter((x) => x.id !== e.id); }))}><Ic n="trash" /></button>
@@ -160,11 +164,11 @@ export function ExpenseForm({ tripId, expenseId }: { tripId: string; expenseId?:
   const people = t?.people || [];
   const orig = expenseId ? (t?.expenses || []).find((e) => e.id === expenseId) : undefined;
   const [split, setSplit] = useState<string[]>(orig?.splitAmong || people.map((p) => p.id));
+  const [cur, setCur] = useState(() => orig?.currency || (t ? lastCur(t) : "THB"));
   const [err, setErr] = useState("");
   if (!t || (expenseId && !orig)) return null;
   const last = [...(t.expenses || [])].sort((a, b) => b.created - a.created)[0];
-  const e0: Partial<Expense> = orig || { title: "", amount: 0, currency: last?.currency || t.currency, paidBy: last?.paidBy || people[0]?.id, date: todayISO(), note: "" };
-  const currencies = [...new Set([e0.currency!, t.currency, "THB", ...CURRENCIES])];
+  const e0: Partial<Expense> = orig || { title: "", amount: 0, paidBy: last?.paidBy || people[0]?.id, date: todayISO(), note: "" };
 
   const submit = (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -172,7 +176,7 @@ export function ExpenseForm({ tripId, expenseId }: { tripId: string; expenseId?:
     const data = {
       title: String(f.get("title") || "").trim().slice(0, 200),
       amount: Number(f.get("amount")) || 0,
-      currency: String(f.get("currency") || t.currency),
+      currency: cur,
       paidBy: String(f.get("paidBy") || ""),
       splitAmong: people.map((p) => p.id).filter((id) => split.includes(id)),
       date: String(f.get("date") || ""),
@@ -187,6 +191,7 @@ export function ExpenseForm({ tripId, expenseId }: { tripId: string; expenseId?:
       const x = expenseId ? d.expenses.find((y) => y.id === expenseId) : undefined;
       if (x) Object.assign(x, data);
       else d.expenses.push({ id: uid(), created: Date.now(), ...data });
+      d.lastCur = cur;
     });
     app.closeModal();
   };
@@ -197,12 +202,10 @@ export function ExpenseForm({ tripId, expenseId }: { tripId: string; expenseId?:
       <form onSubmit={submit}>
         <label className="f">ค่าอะไร</label>
         <input className="txt" name="title" defaultValue={e0.title} placeholder="เช่น ตั๋วเครื่องบิน, โรงแรม Tokyo" required autoFocus />
-        <div className="frow keep" style={{ gridTemplateColumns: "1fr 110px" }}>
-          <div><label className="f">จำนวนเงิน</label><input className="txt" type="number" min={0} step="any" inputMode="decimal" name="amount" defaultValue={e0.amount || ""} placeholder="0" required /></div>
-          <div>
-            <label className="f">สกุลเงิน</label>
-            <select className="txt" name="currency" defaultValue={e0.currency}>{currencies.map((c) => <option key={c}>{c}</option>)}</select>
-          </div>
+        <label className="f">จำนวนเงิน</label>
+        <div className="cost-row">
+          <input className="txt" type="number" min={0} step="any" inputMode="decimal" name="amount" defaultValue={e0.amount || ""} placeholder="0" required />
+          <CurrencyToggle t={t} value={cur} onChange={setCur} extra={orig?.currency} />
         </div>
         <div className="frow">
           <div>

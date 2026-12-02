@@ -71,7 +71,7 @@ export function Home() {
                 <div className="count">
                   <span>{t.days.length} วัน</span>
                   <span>{tot.items} กิจกรรม</span>
-                  {tot.total ? <span>{money(tot.total, t.currency)}</span> : null}
+                  {tot.total ? <span>{money(Math.round(tot.total), t.currency)}</span> : null}
                 </div>
               </div>
             );

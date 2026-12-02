@@ -143,3 +143,17 @@
 .viewer-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(21,23,28,.85);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .viewer-nav.prev{left:calc(10px + env(safe-area-inset-left, 0px))}
 .viewer-nav.next{right:calc(10px + env(safe-area-inset-right, 0px))}
+
+/* สกุลเงิน */
+.cost-row{display:flex;gap:8px;align-items:center}
+.cost-row .txt{flex:1;min-width:0}
+.cur-seg{flex:none}
+.cur-seg button{padding:8px 12px;font-size:14px;white-space:nowrap}
+.cur-only{flex:none;color:var(--muted);font-size:14px;padding:0 4px}
+.cur-settings{margin-top:6px;padding:10px 12px 12px;border:1px dashed var(--line);border-radius:12px}
+.cur-settings .f:first-child{margin-top:0}
+.rate-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rate-row .txt{width:8em;flex:none}
+.fx-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--muted);padding:12px 16px}
+.fx-bar span{flex:1;min-width:200px}
+.fx-bar.warn{border-color:var(--coral);color:var(--coral)}

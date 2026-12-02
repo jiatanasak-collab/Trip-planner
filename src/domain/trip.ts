@@ -3,6 +3,7 @@
 import type { Attachment, CheckItem, Day, Item, Stay, Trip } from "./types";
 import { CATS, guessCat, isCat } from "./cats";
 import { cleanLL, hasLL, parseLL } from "./geo";
+import { costCur, mainCur, toMain } from "./currency";
 import { sanitizeMoney } from "./expenses";
 import { AICONS } from "./icons";
 import { addDays, daysBetween, fmtDate, isUrl, mapsLink, money, normTime, parseISO, uid } from "./util";
@@ -59,6 +60,7 @@ function sanitizeItem(it: any): Item {
     done: !!it?.done,
   };
   if (typeof it?.icon === "string" && it.icon && /^[a-z]+$/.test(it.icon)) out.icon = it.icon;
+  if (typeof it?.costCur === "string" && /^[A-Z]{3}$/i.test(it.costCur)) out.costCur = it.costCur.toUpperCase();
   const ll = cleanLL(it) || parseLL(it?.place);
   if (ll) { out.lat = ll.lat; out.lng = ll.lng; }
   const files = sanitizeFiles(it?.files);
@@ -79,6 +81,7 @@ function sanitizeStay(s: any): Stay {
     note: str(s?.note, 1000),
   };
   if (typeof s?.visited === "boolean") out.visited = s.visited;
+  if (typeof s?.costCur === "string" && /^[A-Z]{3}$/i.test(s.costCur)) out.costCur = s.costCur.toUpperCase();
   const ll = cleanLL(s) || parseLL(s?.map);
   if (ll) { out.lat = ll.lat; out.lng = ll.lng; }
   const files = sanitizeFiles(s?.files);
@@ -113,6 +116,10 @@ export function sanitizeTrip(raw: any): Trip {
       : { id: typeof c?.id === "string" ? c.id : uid(), text: String(c?.text || ""), done: !!c?.done })
     .filter((c: CheckItem) => c.text);
   Object.assign(t, sanitizeMoney(raw));
+  if (raw.fx && typeof raw.fx.currency === "string" && /^[A-Z]{3}$/i.test(raw.fx.currency) && raw.fx.currency.toUpperCase() !== t.currency) {
+    t.fx = { currency: raw.fx.currency.toUpperCase(), rate: Math.max(0, Number(raw.fx.rate) || 0) };
+  }
+  if (typeof raw.lastCur === "string" && /^[A-Z]{3}$/i.test(raw.lastCur)) t.lastCur = raw.lastCur.toUpperCase();
   const tf = sanitizeFiles(raw.files);
   if (tf) t.files = tf;
   if (t.start) syncDaysToRange(t);
@@ -161,27 +168,34 @@ export function stayGaps(t: Trip): number[] {
 
 /* ---------- งบประมาณ ---------- */
 
-export const daySum = (d: Day): number => d.items.reduce((s, i) => s + (Number(i.cost) || 0), 0);
+/** ยอดรวมของวัน (สกุลหลัก, ค่าที่แปลงไม่ได้ไม่นับ) */
+export const daySum = (d: Day, t?: Pick<Trip, "currency" | "fx">): number =>
+  d.items.reduce((s, i) => s + (t ? toMain(t, Number(i.cost) || 0, i.costCur) ?? 0 : Number(i.cost) || 0), 0);
 
-export interface Totals { total: number; byCat: Partial<Record<string, number>>; items: number }
+export interface Totals {
+  /** ยอดรวมเป็นสกุลหลัก */
+  total: number;
+  byCat: Partial<Record<string, number>>;
+  items: number;
+  /** ยอดที่แปลงเป็นสกุลหลักไม่ได้ (ยังไม่ตั้งอัตราแลกเปลี่ยน) แยกตามสกุล */
+  unconverted: Record<string, number>;
+}
 
-/** รวมค่าใช้จ่าย: ทุกกิจกรรม + ค่าที่พักจาก stays (ไม่นับซ้ำในกิจกรรม) */
+/** รวมค่าใช้จ่าย: ทุกกิจกรรม + ค่าที่พักจาก stays (ไม่นับซ้ำในกิจกรรม) แปลงเป็นสกุลหลัก */
 export function tripTotals(trip: Trip): Totals {
   const byCat: Record<string, number> = {};
+  const unconverted: Record<string, number> = {};
   let total = 0, items = 0;
-  trip.days.forEach((d) => d.items.forEach((it) => {
-    items++;
-    const c = Number(it.cost) || 0;
-    total += c;
-    const k = it.cat || "other";
-    byCat[k] = (byCat[k] || 0) + c;
-  }));
-  (trip.stays || []).forEach((s) => {
-    const c = Number(s.cost) || 0;
-    total += c;
-    byCat.stay = (byCat.stay || 0) + c;
-  });
-  return { total, byCat, items };
+  const add = (amount: number, cur: string | undefined, cat: string) => {
+    if (!amount) return;
+    const m = toMain(trip, amount, cur);
+    if (m == null) { const c = costCur(trip, cur); unconverted[c] = (unconverted[c] || 0) + amount; return; }
+    total += m;
+    byCat[cat] = (byCat[cat] || 0) + m;
+  };
+  trip.days.forEach((d) => d.items.forEach((it) => { items++; add(Number(it.cost) || 0, it.costCur, it.cat || "other"); }));
+  (trip.stays || []).forEach((s) => add(Number(s.cost) || 0, s.costCur, "stay"));
+  return { total, byCat, items, unconverted };
 }
 
 export const perPerson = (total: number, travelers: number) => total / (travelers || 1);
@@ -197,6 +211,8 @@ export function budgetStatus(total: number, budget: number): BudgetStatus | null
 export interface TripInfoInput {
   name: string; destination: string; start: string; end: string;
   travelers: number | string; currency: string; budget: number | string;
+  /** สกุลเงินต่างประเทศ ("" = ไม่มี) และอัตรา 1 หน่วย = ? สกุลหลัก */
+  fxCurrency?: string; fxRate?: number | string;
 }
 
 /**
@@ -211,7 +227,22 @@ export function applyTripInfo(trip: Trip, f: TripInfoInput, isNew: boolean): { e
   trip.name = String(f.name || "").trim() || "ทริปใหม่";
   trip.destination = String(f.destination || "").trim();
   trip.travelers = Math.max(1, parseInt(String(f.travelers)) || 1);
-  trip.currency = f.currency || "THB";
+  // เปลี่ยนสกุลหลัก: ค่าเดิมที่ไม่ได้ระบุสกุล ให้คงสกุลเดิมไว้ (ไม่ใช่ตีความเป็นสกุลใหม่)
+  const oldMain = mainCur(trip), newMain = f.currency || "THB";
+  if (newMain !== oldMain) {
+    trip.days.forEach((d) => d.items.forEach((it) => { if (it.cost && !it.costCur) it.costCur = oldMain; }));
+    trip.stays.forEach((s) => { if (s.cost && !s.costCur) s.costCur = oldMain; });
+  }
+  trip.currency = newMain;
+  if (f.fxCurrency !== undefined) {
+    const fc = String(f.fxCurrency || "").toUpperCase();
+    if (fc && fc !== newMain) trip.fx = { currency: fc, rate: Math.max(0, Number(f.fxRate) || 0) };
+    else delete trip.fx;
+  }
+  // ค่าที่ระบุสกุลตรงกับสกุลหลักแล้ว ไม่ต้องเก็บสกุลซ้ำ
+  const clean = (o: { costCur?: string }) => { if (o.costCur === newMain) delete o.costCur; };
+  trip.days.forEach((d) => d.items.forEach(clean));
+  trip.stays.forEach(clean);
   trip.budget = Number(f.budget) || 0;
   trip.start = start;
   trip.end = start ? end || start : "";
@@ -258,7 +289,7 @@ export function tripAsText(t: Trip): string {
     L.push("วันที่ " + (i + 1) + (d.date ? " (" + fmtDate(d.date) + ")" : "") + (d.title ? " · " + d.title : ""));
     const st = stayForDay(t, i);
     if (st) L.push("🛏 นอน: " + st.name + (st.address ? " (" + st.address + ")" : "") + " — " + mapsLink(stayQuery(st)));
-    d.items.forEach((it) => L.push((it.time ? it.time + " " : "• ") + it.title + (it.place && it.place !== it.title ? " @ " + it.place : "") + (it.cost ? " · " + money(it.cost, t.currency) : "") + (it.note ? " (" + it.note + ")" : "")));
+    d.items.forEach((it) => L.push((it.time ? it.time + " " : "• ") + it.title + (it.place && it.place !== it.title ? " @ " + it.place : "") + (it.cost ? " · " + money(it.cost, costCur(t, it.costCur)) : "") + (it.note ? " (" + it.note + ")" : "")));
   });
   const tot = tripTotals(t);
   if (tot.total) { L.push(""); L.push("รวมค่าใช้จ่าย " + money(tot.total, t.currency) + " (ต่อคน " + money(perPerson(tot.total, t.travelers), t.currency) + ")"); }
@@ -283,7 +314,15 @@ export function prepareParsed(parsed: any, startOverride: string): any {
 
 export function importAsNewTrip(parsed: any, startOverride: string): Trip {
   const p = prepareParsed(parsed, startOverride);
-  if (!p.currency) p.currency = "THB";
+  const cur = typeof p.currency === "string" && /^[A-Z]{3}$/i.test(p.currency) ? p.currency.toUpperCase() : "THB";
+  // แผนที่ใช้เงินต่างประเทศ: สกุลหลักเป็นบาท และตั้งสกุลต่างประเทศให้ (อัตรายังว่าง ให้ผู้ใช้ใส่)
+  p.currency = "THB";
+  if (cur !== "THB") {
+    p.fx = { currency: cur, rate: 0 };
+    p.lastCur = cur;
+    (p.days || []).forEach((d: any) => (d?.items || []).forEach((it: any) => { if (it && Number(it.cost) && !it.costCur) it.costCur = cur; }));
+    (p.stays || []).forEach((s: any) => { if (s && Number(s.cost) && !s.costCur) s.costCur = cur; });
+  }
   const t = sanitizeTrip(p);
   t.id = uid();
   t.created = Date.now();

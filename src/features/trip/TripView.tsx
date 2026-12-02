@@ -57,8 +57,8 @@ export function TripView({ trip: t }: { trip: Trip }) {
           <div className="stat"><b>{t.days.length}</b><span>วัน</span></div>
           <div className="stat"><b>{tot.items}</b><span>กิจกรรม</span></div>
           <div className="stat"><b>{(t.stays || []).length}</b><span>ที่พัก</span></div>
-          <div className="stat"><b>{money(tot.total, "")}</b><span>ค่าใช้จ่าย ({t.currency})</span></div>
-          <div className="stat"><b>{money(perPerson(tot.total, t.travelers), "")}</b><span>ต่อคน</span></div>
+          <div className="stat"><b>{money(Math.round(tot.total), "")}</b><span>ค่าใช้จ่าย ({t.currency}){Object.keys(tot.unconverted).length ? " *ยังไม่รวมบางรายการ" : ""}</span></div>
+          <div className="stat"><b>{money(Math.round(perPerson(tot.total, t.travelers)), "")}</b><span>ต่อคน</span></div>
           {t.checklist.length > 0 && <div className="stat"><b>{t.checklist.filter((c) => c.done).length}/{t.checklist.length}</b><span>เตรียมของแล้ว</span></div>}
         </div>
       </div>

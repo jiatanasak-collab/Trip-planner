@@ -1,4 +1,5 @@
 // บันทึกค่าใช้จ่ายและหารเงิน: ใครจ่ายอะไร หารกับใคร ใครต้องโอนคืนใครเท่าไร (แยกตามสกุลเงิน)
+import { mainCur, toMain } from "./currency";
 import type { Expense, Person, Settlement, Trip } from "./types";
 import { fmtDate, money, parseISO, toISO, uid } from "./util";
 
@@ -32,8 +33,16 @@ export interface PersonBalance { personId: string; paid: number; share: number; 
 export interface Transfer { from: string; to: string; amount: number }
 export interface CurrencySummary { currency: string; total: number; rows: PersonBalance[]; transfers: Transfer[] }
 
+/** สกุลและยอดที่ใช้หารจริง: แปลงเป็นสกุลหลักได้ก็แปลง (ตั้งอัตราแลกเปลี่ยนไว้แล้ว) ไม่งั้นใช้สกุลเดิม */
+export function settleAmount(t: Trip, amount: number, cur: string): [string, number] {
+  const m = toMain(t, amount, cur);
+  if (m == null) return [cur, amount];
+  const main = mainCur(t);
+  return [main, roundCur(m, main)];
+}
+
 /**
- * สรุปยอดแยกตามสกุลเงิน
+ * สรุปยอด (รวมเป็นสกุลหลักเมื่อแปลงได้ ที่แปลงไม่ได้แยกตามสกุล)
  * net > 0 = คนอื่นต้องโอนคืนให้คนนี้, net < 0 = คนนี้ต้องโอนคืนให้คนอื่น
  */
 export function summarize(t: Trip): CurrencySummary[] {
@@ -50,15 +59,17 @@ export function summarize(t: Trip): CurrencySummary[] {
   for (const e of t.expenses || []) {
     const split = e.splitAmong.filter((id) => ids.has(id));
     if (!ids.has(e.paidBy) || !split.length || !(e.amount > 0)) continue;
-    totals.set(e.currency, (totals.get(e.currency) || 0) + e.amount);
-    row(e.currency, e.paidBy).paid += e.amount;
-    const shares = splitEqual(e.amount, split, e.currency);
-    for (const [pid, v] of Object.entries(shares)) row(e.currency, pid).share += v;
+    const [cur, amt] = settleAmount(t, e.amount, e.currency);
+    totals.set(cur, (totals.get(cur) || 0) + amt);
+    row(cur, e.paidBy).paid += amt;
+    const shares = splitEqual(amt, split, cur);
+    for (const [pid, v] of Object.entries(shares)) row(cur, pid).share += v;
   }
   for (const s of t.settlements || []) {
     if (!ids.has(s.from) || !ids.has(s.to) || !(s.amount > 0)) continue;
-    row(s.currency, s.from).sentBack += s.amount;
-    row(s.currency, s.to).receivedBack += s.amount;
+    const [cur, amt] = settleAmount(t, s.amount, s.currency);
+    row(cur, s.from).sentBack += amt;
+    row(cur, s.to).receivedBack += amt;
   }
   const out: CurrencySummary[] = [];
   for (const [cur, m] of by) {

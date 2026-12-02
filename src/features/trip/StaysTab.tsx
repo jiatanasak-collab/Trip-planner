@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AttachmentStrip, pickAndUpload, useCanAttach } from "../../components/Attachments";
 import { ClampText } from "../../components/ClampText";
+import { fmtCost } from "../../domain/currency";
 import { Ic } from "../../components/Icon";
 import { PinBtns } from "../../components/common";
 import { hasLL } from "../../domain/geo";
@@ -34,7 +35,7 @@ export function StaysTab({ t }: { t: Trip }) {
             {s.address && <div className="meta">{s.address}</div>}
             {(s.cost || s.booking) ? (
               <div className="meta">
-                {s.cost ? money(s.cost, t.currency) : ""}{s.cost && s.booking ? " · " : ""}{s.booking ? "เลขที่จอง " + s.booking : ""}
+                {s.cost ? fmtCost(t, s.cost, s.costCur) : ""}{s.cost && s.booking ? " · " : ""}{s.booking ? "เลขที่จอง " + s.booking : ""}
               </div>
             ) : null}
             {s.note && <ClampText className="meta" style={{ whiteSpace: "pre-wrap" }} text={s.note} />}

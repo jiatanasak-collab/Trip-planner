@@ -87,7 +87,7 @@ describe("งบประมาณ", () => {
     expect(tot.byCat).toEqual({ food: 3000, move: 500, stay: 3000 });
   });
   it("แยกตามวันไม่นับค่าที่พัก", () => {
-    expect(t.days.map(daySum)).toEqual([1500, 2000]);
+    expect(t.days.map((d) => daySum(d, t))).toEqual([1500, 2000]);
   });
   it("ต่อคน และเทียบงบ", () => {
     expect(perPerson(6500, 2)).toBe(3250);
@@ -146,5 +146,43 @@ describe("นำเข้าแผน", () => {
     expect(t.days[0].title).toBe("D1");
     expect(t.stays).toHaveLength(1);
     expect(t.checklist).toHaveLength(1);
+  });
+});
+
+describe("งบประมาณหลายสกุลเงิน", () => {
+  const mk = () => {
+    const t = newTrip({ currency: "THB", fx: { currency: "JPY", rate: 0.25 } });
+    t.days = [newDay({ items: [{ ...item(1000, "food"), costCur: "JPY" }, item(500, "move")] })];
+    t.stays = [{ id: "s", name: "H", address: "", map: "", startDay: 0, nights: 1, cost: 3000, booking: "", note: "" }];
+    return t;
+  };
+  it("รวมเป็นบาท: เยนแปลงตามอัตรา", () => {
+    const tot = tripTotals(mk());
+    expect(tot.total).toBe(250 + 500 + 3000);
+    expect(tot.byCat).toEqual({ food: 250, move: 500, stay: 3000 });
+    expect(tot.unconverted).toEqual({});
+    expect(daySum(mk().days[0], mk())).toBe(750);
+  });
+  it("ยังไม่ใส่อัตรา: เยนแยกไว้ ไม่ปนในยอดบาท", () => {
+    const t = mk(); t.fx!.rate = 0;
+    const tot = tripTotals(t);
+    expect(tot.total).toBe(3500);
+    expect(tot.unconverted).toEqual({ JPY: 1000 });
+  });
+  it("เปลี่ยนสกุลหลักในฟอร์ม: ค่าเดิมยังเป็นสกุลเดิม ไม่ถูกตีความใหม่", () => {
+    const t = newTrip({ currency: "JPY" });
+    t.days = [newDay({ items: [item(2600, "food")] })];
+    applyTripInfo(t, { name: "x", destination: "", start: "", end: "", travelers: 2, currency: "THB", budget: "", fxCurrency: "JPY", fxRate: "0.23" }, false);
+    expect(t.currency).toBe("THB");
+    expect(t.fx).toEqual({ currency: "JPY", rate: 0.23 });
+    expect(t.days[0].items[0].costCur).toBe("JPY");
+    expect(tripTotals(t).total).toBeCloseTo(598);
+  });
+  it("นำเข้าแผนที่เป็นเงินเยน: สกุลหลักเป็นบาท และตั้งสกุลต่างประเทศให้", () => {
+    const t = importAsNewTrip({ currency: "JPY", days: [{ items: [{ title: "ราเมง", cost: 1200 }] }] }, "");
+    expect(t.currency).toBe("THB");
+    expect(t.fx).toEqual({ currency: "JPY", rate: 0 });
+    expect(t.days[0].items[0].costCur).toBe("JPY");
+    expect(t.lastCur).toBe("JPY");
   });
 });
