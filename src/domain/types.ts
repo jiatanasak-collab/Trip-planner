@@ -25,6 +25,21 @@ export interface Item {
   lng?: number;
   /** รูป/PDF ที่แนบ เช่น ตั๋วหรือบัตรเข้าชม */
   files?: Attachment[];
+  /** สภาพอากาศช่วงเวลาของกิจกรรม (AI ประมาณตามฤดูกาล) */
+  weather?: ItemWeather;
+}
+
+/** สภาพอากาศ ณ เวลาและสถานที่ของกิจกรรม (ค่าประมาณตามฤดูกาล ไม่ใช่พยากรณ์) */
+export interface ItemWeather {
+  /** อุณหภูมิช่วงเวลานั้น °C */
+  temp: number;
+  sky: "sun" | "partly" | "cloud" | "rain" | "snow";
+  rain: number;
+  snow?: boolean;
+  wind?: boolean;
+  uv?: boolean;
+  note?: string;
+  at?: number;
 }
 
 /** ไฟล์ที่แนบ (เก็บไฟล์จริงในพื้นที่เก็บไฟล์ของหน้า artifact, ที่นี่เก็บแค่รหัสอ้างอิง) */

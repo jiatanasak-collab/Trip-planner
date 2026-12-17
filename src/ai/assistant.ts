@@ -83,6 +83,7 @@ export function makeTools(getTrip: GetTrip, apply: Apply, onChange: (n: number) 
     return null;
   };
   const patchItem = (it: Item, c: any) => {
+    if (it.weather && ((c.time !== undefined && normTime(c.time) !== it.time) || (c.place !== undefined && String(c.place) !== it.place) || c.moveToDay !== undefined)) delete it.weather;
     if (c.time !== undefined) it.time = normTime(c.time);
     if (c.title !== undefined && String(c.title).trim()) it.title = str(c.title)!;
     if (c.place !== undefined) {

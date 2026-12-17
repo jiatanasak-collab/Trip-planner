@@ -65,6 +65,8 @@ export function ItemForm({ tripId, dayId, itemId }: { tripId: string; dayId: str
       const src = d.days.find((x) => x.id === dayId)!;
       const target = d.days.find((x) => x.id === targetId) || src;
       const apply = (x: Item) => {
+        // เวลา/สถานที่/วันเปลี่ยน → อากาศเดิมไม่ตรงแล้ว
+        if (x.weather && (x.time !== data.time || x.place !== data.place || targetId !== dayId)) delete x.weather;
         Object.assign(x, data);
         if (cur !== mainCur(d)) x.costCur = cur; else delete x.costCur;
         if (!x.icon) delete x.icon;

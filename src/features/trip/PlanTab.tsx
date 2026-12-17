@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { aiErrorText, aiNotes, aiWeather } from "../../ai/client";
-import { WeatherChip, WeatherDetail } from "../../components/WeatherChip";
+import { ItemWeatherChip, ItemWeatherDetail, WeatherChip, WeatherDetail } from "../../components/WeatherChip";
 import { AttachmentStrip, pickAndUpload, useCanAttach } from "../../components/Attachments";
 import { ClampText } from "../../components/ClampText";
 import { fmtCost, mainCur } from "../../domain/currency";
@@ -26,9 +26,12 @@ export function useAiWeather(t: Trip) {
     try {
       const copy: Trip = JSON.parse(JSON.stringify(t));
       const res = await aiWeather(copy);
-      const byId = new Map([...res].map(([i, w]) => [copy.days[i].id, w]));
-      if (byId.size) app.updateTrip(t.id, (d) => d.days.forEach((day) => { const w = byId.get(day.id); if (w) day.weather = w; }));
-      app.toast(byId.size ? `ได้สภาพอากาศ ${byId.size} วัน (ค่าเฉลี่ยตามฤดูกาล)` : "AI ประมาณสภาพอากาศไม่ได้ ลองอีกครั้ง");
+      const byId = new Map([...res.days].map(([i, w]) => [copy.days[i].id, w]));
+      if (byId.size || res.items.size) app.updateTrip(t.id, (d) => d.days.forEach((day) => {
+        const w = byId.get(day.id); if (w) day.weather = w;
+        day.items.forEach((it) => { const iw = res.items.get(it.id); if (iw) it.weather = iw; });
+      }));
+      app.toast(res.items.size || byId.size ? `ได้สภาพอากาศ ${res.items.size} กิจกรรม (ค่าเฉลี่ยตามฤดูกาล)` : "AI ประมาณสภาพอากาศไม่ได้ ลองอีกครั้ง");
     } catch (e) {
       app.toast(aiErrorText(e, "ดูสภาพอากาศไม่สำเร็จ ลองอีกครั้ง"));
     }
@@ -68,7 +71,9 @@ export function PlanTab({ t }: { t: Trip }) {
   const app = useApp();
   const notes = useAiNotes(t);
   const wx = useAiWeather(t);
-  const hasWx = t.days.some((d) => d.weather);
+  const allItems = t.days.flatMap((d) => d.items);
+  const noWx = allItems.filter((i) => !i.weather).length;
+  const hasWx = allItems.some((i) => i.weather);
   const canAttach = useCanAttach();
   const [uploading, setUploading] = useState<string | null>(null);
   const upd = (fn: (d: Trip) => void) => app.updateTrip(t.id, fn);
@@ -87,9 +92,9 @@ export function PlanTab({ t }: { t: Trip }) {
 
   return (
     <>
-      {app.ai && t.days.length > 0 && !hasWx && (
+      {app.ai && allItems.length > 0 && noWx > 0 && (
         <div className="card notesbar">
-          <span><Ic n="w_partly" /> ดูอุณหภูมิ ฝน หิมะ ลม และแดด ของแต่ละวัน</span>
+          <span><Ic n="w_partly" /> {hasWx ? `มี ${noWx} กิจกรรมที่ยังไม่มีสภาพอากาศ` : "ดูอุณหภูมิ ฝน หิมะ ลม และแดด ของแต่ละกิจกรรม"}</span>
           <span className="spacer" />
           <button className="btn sm" disabled={wx.busy} onClick={wx.run}>
             {wx.busy ? <><Spin /> กำลังประมาณ…</> : <><Ic n="spark" /> ดูสภาพอากาศ</>}
@@ -184,6 +189,12 @@ export function PlanTab({ t }: { t: Trip }) {
                           </>
                         )}
                         {it.cost ? <span>{fmtCost(t, it.cost, it.costCur)}</span> : null}
+                        {it.weather && (
+                          <ItemWeatherChip w={it.weather} onClick={() => app.openModal(
+                            <ItemWeatherDetail w={it.weather!} title={`${it.time ? it.time + " · " : ""}${it.title}`} sub={`วันที่ ${di + 1}${d.date ? " · " + fmtDate(d.date) : ""}${it.place && !isUrl(it.place) ? " · " + it.place : ""}`}
+                              onClose={app.closeModal} onRefresh={app.ai ? () => { app.closeModal(); wx.run(); } : undefined} />,
+                          )} />
+                        )}
                       </div>
                       {it.note && <ClampText className="note" text={it.note} />}
                       {it.files && it.files.length > 0 && <AttachmentStrip files={it.files} onOpen={(i) => app.viewFiles(it.files!, i)} />}

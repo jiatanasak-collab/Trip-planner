@@ -5,7 +5,7 @@ import { CATS, guessCat, isCat } from "./cats";
 import { cleanLL, hasLL, parseLL } from "./geo";
 import { costCur, mainCur, toMain } from "./currency";
 import { sanitizeMoney } from "./expenses";
-import { sanitizeWeather } from "./weather";
+import { sanitizeItemWeather, sanitizeWeather } from "./weather";
 import { AICONS } from "./icons";
 import { addDays, daysBetween, fmtDate, isUrl, mapsLink, money, normTime, parseISO, uid } from "./util";
 
@@ -66,6 +66,8 @@ function sanitizeItem(it: any): Item {
   if (ll) { out.lat = ll.lat; out.lng = ll.lng; }
   const files = sanitizeFiles(it?.files);
   if (files) out.files = files;
+  const w = sanitizeItemWeather(it?.weather);
+  if (w) out.weather = w;
   return out;
 }
 

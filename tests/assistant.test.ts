@@ -116,3 +116,16 @@ describe("ผู้ช่วย AI: สกุลเงิน", () => {
     expect(tripContext(s.trip)).toMatchObject({ mainCurrency: "THB", foreignCurrency: "JPY", exchangeRate: 0.23 });
   });
 });
+
+describe("ผู้ช่วย AI: อากาศของกิจกรรม", () => {
+  it("แก้เวลาหรือสถานที่ → ล้างอากาศเดิม, แก้หมายเหตุ → เก็บไว้", () => {
+    const s = setup();
+    const w = { temp: 8, sky: "sun" as const, rain: 0 };
+    s.trip.days[0].items.forEach((i) => (i.weather = w));
+    s.run("update_items", { changes: [{ id: "i1", time: "11:00" }, { id: "i2", note: "x" }, { id: "i3", place: "Other" }] });
+    const get = (id: string) => s.trip.days[0].items.find((i) => i.id === id)!;
+    expect(get("i1").weather).toBeUndefined();
+    expect(get("i2").weather).toEqual(w);
+    expect(get("i3").weather).toBeUndefined();
+  });
+});

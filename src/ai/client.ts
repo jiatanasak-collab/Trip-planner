@@ -7,8 +7,7 @@ import type { ItemRef } from "../domain/trip";
 import type { Trip } from "../domain/types";
 import { isUrl, toISO } from "../domain/util";
 import { AI_INSTR, NOTE_RULES } from "./prompts";
-import { parseWeather, weatherPrompt } from "../domain/weather";
-import type { Weather } from "../domain/types";
+import { parseWeather, weatherPrompt, type WeatherResult } from "../domain/weather";
 
 export class AiError extends Error {
   constructor(public code: string, message: string) { super(message); }
@@ -152,9 +151,9 @@ export async function aiGeocode(t: Trip): Promise<number> {
   return n;
 }
 
-/** ให้ AI ประมาณสภาพอากาศตามฤดูกาลของแต่ละวัน (index เริ่ม 0) */
-export async function aiWeather(t: Trip): Promise<Map<number, Weather>> {
-  if (!t.days.length) return new Map();
-  const v = await callAi(weatherPrompt(t), "array");
-  return parseWeather(v, t.days.length);
+/** ให้ AI ประมาณสภาพอากาศตามฤดูกาล ทั้งรายวันและรายกิจกรรม */
+export async function aiWeather(t: Trip): Promise<WeatherResult> {
+  if (!t.days.length) return { days: new Map(), items: new Map() };
+  const v = await callAi(weatherPrompt(t), "object");
+  return parseWeather(v, t);
 }
