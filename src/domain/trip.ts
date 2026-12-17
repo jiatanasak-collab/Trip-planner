@@ -5,6 +5,7 @@ import { CATS, guessCat, isCat } from "./cats";
 import { cleanLL, hasLL, parseLL } from "./geo";
 import { costCur, mainCur, toMain } from "./currency";
 import { sanitizeMoney } from "./expenses";
+import { sanitizeWeather } from "./weather";
 import { AICONS } from "./icons";
 import { addDays, daysBetween, fmtDate, isUrl, mapsLink, money, normTime, parseISO, uid } from "./util";
 
@@ -106,6 +107,7 @@ export function sanitizeTrip(raw: any): Trip {
     title: typeof d?.title === "string" ? d.title : "",
     date: typeof d?.date === "string" && parseISO(d.date) ? d.date : "",
     items: (Array.isArray(d?.items) ? d.items : []).map(sanitizeItem),
+    ...(sanitizeWeather(d?.weather) ? { weather: sanitizeWeather(d.weather) } : {}),
   }));
   t.stays = (Array.isArray(raw.stays) ? raw.stays : []).map(sanitizeStay)
     .filter((s: Stay) => s.name)

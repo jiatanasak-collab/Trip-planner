@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { aiErrorText, aiNotes } from "../../ai/client";
+import { aiErrorText, aiNotes, aiWeather } from "../../ai/client";
+import { WeatherChip, WeatherDetail } from "../../components/WeatherChip";
 import { AttachmentStrip, pickAndUpload, useCanAttach } from "../../components/Attachments";
 import { ClampText } from "../../components/ClampText";
 import { fmtCost, mainCur } from "../../domain/currency";
@@ -15,6 +16,27 @@ import { StayForm } from "../forms/StayForm";
 import { TripForm } from "../forms/TripForm";
 
 /** ให้ AI เขียนหมายเหตุบนสำเนา แล้วเติมกลับเฉพาะกิจกรรมที่หมายเหตุยังว่าง (กันทับสิ่งที่ผู้ใช้แก้ระหว่างรอ) */
+/** ให้ AI ประมาณอากาศตามฤดูกาลของทุกวัน แล้วเก็บไว้ในแต่ละวัน */
+export function useAiWeather(t: Trip) {
+  const app = useApp();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const copy: Trip = JSON.parse(JSON.stringify(t));
+      const res = await aiWeather(copy);
+      const byId = new Map([...res].map(([i, w]) => [copy.days[i].id, w]));
+      if (byId.size) app.updateTrip(t.id, (d) => d.days.forEach((day) => { const w = byId.get(day.id); if (w) day.weather = w; }));
+      app.toast(byId.size ? `ได้สภาพอากาศ ${byId.size} วัน (ค่าเฉลี่ยตามฤดูกาล)` : "AI ประมาณสภาพอากาศไม่ได้ ลองอีกครั้ง");
+    } catch (e) {
+      app.toast(aiErrorText(e, "ดูสภาพอากาศไม่สำเร็จ ลองอีกครั้ง"));
+    }
+    setBusy(false);
+  };
+  return { run, busy };
+}
+
 export function useAiNotes(t: Trip) {
   const app = useApp();
   const [progress, setProgress] = useState<number | null>(null);
@@ -45,6 +67,8 @@ export function useAiNotes(t: Trip) {
 export function PlanTab({ t }: { t: Trip }) {
   const app = useApp();
   const notes = useAiNotes(t);
+  const wx = useAiWeather(t);
+  const hasWx = t.days.some((d) => d.weather);
   const canAttach = useCanAttach();
   const [uploading, setUploading] = useState<string | null>(null);
   const upd = (fn: (d: Trip) => void) => app.updateTrip(t.id, fn);
@@ -63,6 +87,15 @@ export function PlanTab({ t }: { t: Trip }) {
 
   return (
     <>
+      {app.ai && t.days.length > 0 && !hasWx && (
+        <div className="card notesbar">
+          <span><Ic n="w_partly" /> ดูอุณหภูมิ ฝน หิมะ ลม และแดด ของแต่ละวัน</span>
+          <span className="spacer" />
+          <button className="btn sm" disabled={wx.busy} onClick={wx.run}>
+            {wx.busy ? <><Spin /> กำลังประมาณ…</> : <><Ic n="spark" /> ดูสภาพอากาศ</>}
+          </button>
+        </div>
+      )}
       {missing > 0 && app.ai && (
         <div className="card notesbar">
           <span><Ic n="spark" /> มี {missing} กิจกรรมที่ยังไม่มีหมายเหตุ</span>
@@ -95,6 +128,12 @@ export function PlanTab({ t }: { t: Trip }) {
             <div className="day-head">
               <span className="day-num">วันที่ {di + 1}</span>
               {d.date && <span className="day-date">{fmtDate(d.date)}</span>}
+              {d.weather && (
+                <WeatherChip w={d.weather} onClick={() => app.openModal(
+                  <WeatherDetail w={d.weather!} dayLabel={`วันที่ ${di + 1}${d.date ? " · " + fmtDate(d.date) : ""}`} onClose={app.closeModal}
+                    onRefresh={app.ai ? () => { app.closeModal(); wx.run(); } : undefined} />,
+                )} />
+              )}
               <input className="day-title" value={d.title} placeholder="ตั้งชื่อวันนี้ เช่น เที่ยวเมืองเก่า" onChange={(e) => dayUpd((x) => { x.title = e.target.value; })} />
               {sum ? <span className="day-sum">{money(Math.round(sum), mainCur(t))}</span> : null}
               {places.length >= 2 && <a className="iconbtn" title="ดูเส้นทางทั้งวันบนแผนที่" href={routeLink(places)} target="_blank" rel="noopener"><Ic n="route" /></a>}

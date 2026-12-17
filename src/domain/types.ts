@@ -43,6 +43,24 @@ export interface Day {
   date: string;
   title: string;
   items: Item[];
+  /** สภาพอากาศตามฤดูกาล (AI ประมาณการ) */
+  weather?: Weather;
+}
+
+/** สภาพอากาศของวัน: ค่าเฉลี่ยตามฤดูกาล ไม่ใช่พยากรณ์จริง */
+export interface Weather {
+  lo: number;
+  hi: number;
+  sky: "sun" | "partly" | "cloud" | "rain" | "snow";
+  /** โอกาสฝน/หิมะ 0–100 */
+  rain: number;
+  snow?: boolean;
+  wind?: boolean;
+  /** แดดแรง / UV สูง */
+  uv?: boolean;
+  place?: string;
+  note?: string;
+  at?: number;
 }
 
 export interface Stay {
